@@ -3,7 +3,7 @@ from rapidfuzz import fuzz
 from extract import extract_document
 from references import check_reference,norm
 from llm_checker import check_with_llm
-from locate import resolve_spans
+from locate import resolve_context_spans
 from config import CHUNK_SIZE,MAX_TEXT_CHARS,LOCAL_REF_THRESHOLD,LOCAL_REF_MARGIN
 
 REF_TYPES={'fio','position','toponym','organization'}
@@ -60,7 +60,7 @@ def check_document(path,refs,private=False,progress=None):
     for i,(offset,part) in enumerate(parts):
         if progress: progress(i/len(parts),'Сверка со справочниками' if private else 'Сверка и анализ текста')
         candidates=check_reference(part,refs)
-        found=local_errors(part,candidates) if private else [annotate(e,candidates) for e in resolve_spans(part,check_with_llm(part,candidates))]
+        found=local_errors(part,candidates) if private else [annotate(e,candidates) for e in resolve_context_spans(part,check_with_llm(part,candidates))]
         for e in found: errors.append({**e,'start':e['start']+offset,'end':e['end']+offset})
     if progress: progress(1.,'Проверка завершена')
     return {'text':doc.text,'pages':doc.pages,'pages_estimated':doc.estimated,'elapsed':time.perf_counter()-t,'errors':sorted(errors,key=lambda e:(e['start'],e['end'])),'mode':'private' if private else 'ai'}

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from config import MAX_TEXT_CHARS, ROOT
 from llm_checker import check_with_llm
-from locate import resolve_spans
+from locate import resolve_context_spans
 from pipeline import annotate, chunks
 from references import check_reference, load_references
 from security import setting
@@ -38,7 +38,7 @@ def review_text(text, refs):
     with AI_QUEUE:
         for offset, part in chunks(text):
             candidates = check_reference(part, refs)
-            for found in resolve_spans(part, check_with_llm(part, candidates)):
+            for found in resolve_context_spans(part, check_with_llm(part, candidates)):
                 error = annotate(found, candidates)
                 if error.get('reference'):
                     error['source'] = f"Языковая модель + {SOURCES[error['type']]}"

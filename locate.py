@@ -2,6 +2,29 @@ import re, math
 from rapidfuzz import fuzz
 from config import LOCATE_THRESHOLD, WINDOW_TOLERANCE
 
+
+def resolve_context_spans(text, errors):
+    """Resolve a suggestion to one exact occurrence in the context the model quoted."""
+    result = {}
+    for error in errors:
+        original = error.get('original', '')
+        before, after = error.get('before', ''), error.get('after', '')
+        if not original or not isinstance(before, str) or not isinstance(after, str):
+            continue
+        matches = []
+        start = text.find(original)
+        while start >= 0 and len(matches) < 2:
+            end = start + len(original)
+            if text.endswith(before, 0, start) and text.startswith(after, end):
+                matches.append((start, end))
+            start = text.find(original, start + 1)
+        if len(matches) != 1:
+            continue
+        start, end = matches[0]
+        result.setdefault((start, end, error['type'], error['suggestion']), {**error, 'start': start, 'end': end})
+    return sorted(result.values(), key=lambda error: (error['start'], error['end']))
+
+
 def resolve_spans(text,errors,all_occurrences=True):
     result=[]; seen=set()
     for e in errors:

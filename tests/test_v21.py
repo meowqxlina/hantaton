@@ -3,13 +3,25 @@ from pathlib import Path
 from unittest.mock import patch
 from docx import Document
 from config import ROOT
-from references import load_references
+from references import load_references, preserve_organization_case
+from locate import resolve_context_spans
 from pipeline import check_document
 from export_docx import export_docx
 from view import highlight,error_table
 from security import validate_file
 
 class RegressionTests(unittest.TestCase):
+    def test_ai_context_targets_only_one_occurrence(self):
+        text = 'Цитата «акты,протоколы». Просим направить акты,протоколы в архив.'
+        error = dict(original='акты,протоколы', suggestion='акты, протоколы', type='punctuation')
+        self.assertEqual(resolve_context_spans(text, [error]), [])
+        found, = resolve_context_spans(text, [{**error, 'before': 'Просим направить ', 'after': ' в архив.'}])
+        self.assertEqual(found['start'], text.rindex(error['original']))
+
+    def test_organization_suggestion_retains_contextual_case(self):
+        self.assertEqual(preserve_organization_case('Департаментом культуры', 'Департамент культуры'), 'Департаментом культуры')
+        self.assertEqual(preserve_organization_case('Департаментом културы', 'Департамент культуры'), 'Департаментом культуры')
+
     def test_demo_end_to_end(self):
         text='О проведении мероприятий\n\nПросим направить акты,протоколы и документы по населённому пункту Зайцефа Речка.\n'
         with tempfile.TemporaryDirectory() as d:

@@ -4,6 +4,15 @@ import pandas as pd
 from rapidfuzz import process, fuzz
 from config import FUZZY_THRESHOLD, CANDIDATE_LIMIT, TOP_MATCHES
 
+WORD_PATTERN = re.compile(r'[А-Яа-яЁёA-Za-z]+(?:[-–—][А-Яа-яЁёA-Za-z]+)*\.?')
+ORGANIZATION_FORMS = (
+    {'департамент', 'департамента', 'департаменту', 'департаментом', 'департаменте'},
+    {'управление', 'управления', 'управлению', 'управлением', 'управлении'},
+    {'министерство', 'министерства', 'министерству', 'министерством', 'министерстве'},
+    {'комитет', 'комитета', 'комитету', 'комитетом', 'комитете'},
+    {'служба', 'службы', 'службе', 'службу', 'службой', 'службою'},
+)
+
 def load_references(directory):
     directory=Path(directory); refs={}
     for kind in ('fio','toponym','organization'):
@@ -21,6 +30,17 @@ def load_references(directory):
 
 def norm(s): return re.sub(r'\s+',' ',s.casefold().replace('ё','е').replace('–','-').replace('—','-')).strip()
 
+
+def preserve_organization_case(original, suggestion):
+    original_words = original.split(maxsplit=1)
+    suggestion_words = suggestion.split(maxsplit=1)
+    if len(original_words) != 2 or len(suggestion_words) != 2:
+        return suggestion
+    left, right = norm(original_words[0]), norm(suggestion_words[0])
+    if left == right or not any(left in group and right in group for group in ORGANIZATION_FORMS):
+        return suggestion
+    return re.sub(r'^\S+', lambda _: original_words[0], suggestion, count=1)
+
 def build_fuzzy_index(refs):
     index={}
     for kind in ('fio','toponym','organization'):
@@ -33,9 +53,12 @@ def build_fuzzy_index(refs):
 
 def check_reference(text,refs):
     index=build_fuzzy_index(refs); known={norm(t) for t in refs.get('terms',[])}
-    words=list(re.finditer(r'[А-Яа-яЁёA-Za-z]+(?:[-–][А-Яа-яЁёA-Za-z]+)*\.?',text)); out=[]
+    words=list(WORD_PATTERN.finditer(text)); out=[]
     for kind, entries in index.items():
-        sizes={len(k.split()) for k in entries}; groups={n:[k for k in entries if len(k.split())==n] for n in sizes}
+        groups={}
+        for key in entries:
+            size=len(WORD_PATTERN.findall(key))
+            if size: groups.setdefault(size, []).append(key)
         for i,w in enumerate(words):
             if not w.group()[0].isupper(): continue
             for n,choices in groups.items():
