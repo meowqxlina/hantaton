@@ -295,7 +295,15 @@ get('word').onclick = async () => {
   try {
     const { createWord, annotateWord } = await import('./word.mjs');
     const file = originalFiles.get(current);
-    download(file ? await annotateWord(file, current) : createWord(current), 'docx');
+    let output;
+    if (file) {
+      try {
+        output = await annotateWord(file, current);
+      } catch {
+        get('export-note').textContent = 'Word выгружен как текстовая копия: исходное оформление этого файла сохранить не удалось.';
+      }
+    }
+    download(output ?? createWord(current), 'docx');
   } catch {
     status('Не удалось сформировать Word с комментариями. Замечания доступны в JSON.', true);
   } finally {
