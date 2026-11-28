@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="delotext-api-origin" content="">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.literouter.com; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'self'">
   <meta name="description" content="ДелоТекст — проверка официальной деловой переписки в браузере.">
   <title>ДелоТекст — проверка деловой переписки</title>
-  <link rel="stylesheet" href="./site.css?v=word-compat-1">
-  <script type="module" src="./app.mjs?v=direct-ai-1"></script>
+  <link rel="stylesheet" href="./site.css?v=public-review-2">
+  <script type="module" src="./app.mjs?v=public-review-2"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -37,10 +37,8 @@
         <h2 id="upload-title">Документы на проверку</h2>
         <details class="protection" open>
           <summary><svg aria-hidden="true"><use href="#i-shield"/></svg> Защита документов</summary>
-          <p>В базовом режиме файлы, текст и замечания остаются в памяти вкладки. История очищается при закрытии, обновлении страницы или по кнопке «Очистить сеанс». Предпросмотр изолирован и блокирует загрузку внешних ресурсов из документа.</p>
+          <p><span id="privacy-processing">Файлы, текст и замечания остаются в памяти вкладки.</span> История очищается при закрытии, обновлении страницы или по кнопке «Очистить сеанс». Предпросмотр изолирован и блокирует загрузку внешних ресурсов из документа.</p>
         </details>
-        <label id="ai-option" class="ai-option"><input id="ai" type="checkbox"> Проверить с DeepSeek. Разрешаю отправить извлечённый текст и справочные совпадения в ИИ.</label>
-        <label id="direct-ai-key" class="ai-option" hidden>Ключ LiteRouter <input id="lite-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-note"><small id="key-note">Хранится до обновления или закрытия вкладки.</small></label>
         <form id="upload-form">
           <div class="file-box" id="file-box">
             <svg class="upload-icon" aria-hidden="true"><use href="#i-upload"/></svg>
@@ -50,7 +48,7 @@
             <small id="file-help">DOCX, PDF с текстом, TXT · до 10 МБ на файл</small>
           </div>
           <div class="actions">
-            <button id="check" class="primary" disabled><svg aria-hidden="true"><use href="#i-file"/></svg> Проверить документ</button>
+            <button id="check" class="primary" disabled><svg aria-hidden="true"><use href="#i-file"/></svg> <span id="check-label">Проверить документ</span></button>
             <label for="folder" class="folder-button">Выбрать папку</label><input id="folder" class="visually-hidden" type="file" webkitdirectory multiple>
             <button id="demo" type="button" disabled>Тестовое письмо</button>
           </div>
