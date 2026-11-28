@@ -6,21 +6,28 @@ import threading
 
 from config import *
 
-# Бесплатный тариф LiteRouter требует минимум 5 секунд между сообщениями.
-# Используем 5.2 секунды, чтобы учесть небольшую погрешность времени.
+# Один запрос за раз. Интервал отсчитывается от завершения предыдущего запроса.
 _rate_lock = threading.Lock()
-_last_request_at = 0.0
+_last_finished_at = None
 
 
-def _wait_for_rate_limit():
-    global _last_request_at
+def _request_completion(client, messages):
+    global _last_finished_at
     with _rate_lock:
-        now = time.monotonic()
-        wait_for = MIN_REQUEST_INTERVAL - (now - _last_request_at)
-        if wait_for > 0:
-            print(f"[LLM] Пауза LiteRouter Free: {wait_for:.1f} сек.")
-            time.sleep(wait_for)
-        _last_request_at = time.monotonic()
+        if _last_finished_at is not None:
+            deadline = _last_finished_at + MIN_REQUEST_INTERVAL
+            while (wait_for := deadline - time.monotonic()) > 0:
+                time.sleep(wait_for)
+        try:
+            return client.chat.completions.create(
+                model=MODEL,
+                messages=messages,
+                response_format={"type": "json_object"},
+                temperature=TEMPERATURE,
+                max_tokens=MAX_TOKENS,
+            )
+        finally:
+            _last_finished_at = time.monotonic()
 
 
 def _get_api_key():
@@ -77,20 +84,12 @@ def check_with_llm(text, reference_candidates):
     json_attempt = 0
     cooldown_retries = 0
     while json_attempt <= JSON_RETRIES:
-        _wait_for_rate_limit()
         try:
-            response = client.chat.completions.create(
-                model=MODEL,
-                messages=messages,
-                response_format={"type": "json_object"},
-                temperature=TEMPERATURE,
-                max_tokens=MAX_TOKENS,
-            )
+            response = _request_completion(client, messages)
         except Exception as exc:
             if _is_cooldown_error(exc) and cooldown_retries < COOLDOWN_RETRIES:
                 cooldown_retries += 1
                 print(f"[LLM] Cooldown LiteRouter. Повтор {cooldown_retries}/{COOLDOWN_RETRIES} через {MIN_REQUEST_INTERVAL} сек.")
-                time.sleep(MIN_REQUEST_INTERVAL)
                 continue
             raise RuntimeError("Ошибка запроса к LiteRouter. Проверьте доступность модели и лимиты.") from None
 

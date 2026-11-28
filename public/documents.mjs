@@ -4,8 +4,8 @@ const MAX_TEXT = 40000;
 const WORD = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const STRICT_WORD = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
 
-function xml(bytes) {
-  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+export function parseWordXml(bytes) {
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^<\?xml\s[^?]*\?>/, '');
   if (source.includes('<!DOCTYPE')) throw new Error('Некорректный XML в DOCX.');
   const parsed = new DOMParser().parseFromString(source, 'application/xml');
   if (parsed.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('Некорректный XML в DOCX.');
@@ -25,20 +25,30 @@ function readText(bytes) {
   }
 }
 
-function paragraphText(paragraph, namespace) {
-  let text = '';
+export function* paragraphTokens(paragraph, namespace) {
   for (const child of paragraph.getElementsByTagNameNS(namespace, '*')) {
     let parent = child.parentElement;
     while (parent && !(parent.namespaceURI === namespace && parent.localName === 'p')) parent = parent.parentElement;
     if (parent !== paragraph) continue;
-    if (child.localName === 't') text += child.textContent;
-    if (child.localName === 'tab') text += '\t';
-    if (child.localName === 'br' || child.localName === 'cr') text += '\n';
+    if (child.localName === 't') yield { element: child, text: child.textContent };
+    if (child.localName === 'tab') yield { element: child, text: '\t' };
+    if (child.localName === 'br' || child.localName === 'cr') yield { element: child, text: '\n' };
   }
-  return text;
 }
 
-async function readWord(bytes) {
+export function wordParagraphs(doc) {
+  const namespace = doc.documentElement.namespaceURI;
+  const body = doc.getElementsByTagNameNS(namespace, 'body')[0];
+  if (![WORD, STRICT_WORD].includes(namespace) || !body) throw new Error('Некорректный DOCX.');
+  return [...body.getElementsByTagNameNS(namespace, 'p')].filter((paragraph) => {
+    for (let parent = paragraph.parentElement; parent !== body; parent = parent.parentElement) {
+      if (parent.namespaceURI === namespace && parent.localName === 'p') return false;
+    }
+    return true;
+  });
+}
+
+export async function readWordPackage(bytes, allParts = false) {
   const { unzipSync } = await import('./vendor/fflate.mjs');
   let count = 0;
   let total = 0;
@@ -52,27 +62,23 @@ async function readWord(bytes) {
       if (path.includes('vbaproject') || path.startsWith('word/embeddings/')) {
         throw new Error('Документы с макросами и вложенными объектами не поддерживаются.');
       }
-      return ['[Content_Types].xml', 'word/document.xml', 'docProps/app.xml'].includes(name);
+      return allParts || ['[Content_Types].xml', 'word/document.xml', 'docProps/app.xml'].includes(name);
     } });
   } catch (error) {
     if (error.code === undefined && error instanceof Error) throw error;
     throw new Error('Не удалось открыть DOCX. Проверьте, что файл не повреждён и не защищён паролем.');
   }
   if (!parts['[Content_Types].xml'] || !parts['word/document.xml']) throw new Error('Некорректный DOCX.');
-  const doc = xml(parts['word/document.xml']);
+  return parts;
+}
+
+async function readWord(bytes) {
+  const parts = await readWordPackage(bytes);
+  const doc = parseWordXml(parts['word/document.xml']);
   const namespace = doc.documentElement.namespaceURI;
-  const body = doc.getElementsByTagNameNS(namespace, 'body')[0];
-  if (![WORD, STRICT_WORD].includes(namespace) || !body) throw new Error('Некорректный DOCX.');
-  const paragraphs = Array.from(body.getElementsByTagNameNS(namespace, 'p'));
-  const topLevel = paragraphs.filter((paragraph) => {
-    for (let parent = paragraph.parentElement; parent !== body; parent = parent.parentElement) {
-      if (parent.namespaceURI === namespace && parent.localName === 'p') return false;
-    }
-    return true;
-  });
-  const text = topLevel.map((paragraph) => paragraphText(paragraph, namespace)).join('\n');
+  const text = wordParagraphs(doc).map((paragraph) => [...paragraphTokens(paragraph, namespace)].map((token) => token.text).join('')).join('\n');
   const properties = parts['docProps/app.xml'];
-  const pages = properties && Number(xml(properties).getElementsByTagNameNS('*', 'Pages')[0]?.textContent);
+  const pages = properties && Number(parseWordXml(properties).getElementsByTagNameNS('*', 'Pages')[0]?.textContent);
   return Number.isSafeInteger(pages) && pages > 0 ? { text, pages, pages_estimated: false } : estimated(text);
 }
 
