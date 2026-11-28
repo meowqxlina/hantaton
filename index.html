@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="description" content="Проверка деловых писем по правилам пунктуации и региональным справочникам прямо в браузере.">
+  <title>ДелоТекст — проверка деловых писем</title>
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <div class="layout">
+    <header class="hero">
+      <h1>ДелоТекст</h1>
+      <p>Проверка официальной деловой переписки</p>
+    </header>
+    <main>
+      <section class="panel" aria-labelledby="upload-title">
+        <h2 id="upload-title">Проверка документа</h2>
+        <p>Проверяем пробелы после запятых и возможные расхождения в названиях населённых пунктов и организаций. Файл обрабатывается в браузере.</p>
+        <form id="upload-form">
+          <div class="file-box">
+            <label for="document">Выберите документ</label>
+            <input id="document" type="file" accept=".docx,.pdf,.txt" aria-describedby="file-help">
+            <small id="file-help">DOCX, PDF с текстовым слоем или TXT · до 10 МБ</small>
+          </div>
+          <div class="actions">
+            <button id="check" class="primary" disabled>Проверить документ</button>
+            <button id="demo" type="button" disabled>Тестовое письмо</button>
+          </div>
+        </form>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <noscript>Для проверки документов включите JavaScript в браузере.</noscript>
+      </section>
+      <section id="result" class="panel" aria-labelledby="result-title" hidden>
+        <h2 id="result-title" tabindex="-1">Результат проверки</h2>
+        <p id="document-name" class="document-name"></p>
+        <dl id="metrics" class="metrics"></dl>
+        <details open>
+          <summary>Текст с замечаниями</summary>
+          <div id="preview" class="paper"></div>
+        </details>
+        <details open>
+          <summary>Список замечаний</summary>
+          <label id="filter-label" class="filter" hidden>Категория <select id="filter"></select></label>
+          <ol id="findings" class="findings"></ol>
+          <p id="no-findings" hidden>Доступные правила проверки не нашли замечаний.</p>
+        </details>
+        <div class="actions">
+          <button id="save" type="button">Сохранить в историю</button>
+          <button id="word" type="button">Скачать Word с комментариями</button>
+          <button id="json" type="button">Скачать JSON</button>
+        </div>
+        <small>Word содержит текстовую копию документа с комментариями к замечаниям.</small>
+      </section>
+    </main>
+    <aside class="panel history" aria-labelledby="history-title">
+      <h2 id="history-title">История</h2>
+      <p>До 10 проверок в текущей вкладке. При обновлении страницы история очищается.</p>
+      <p id="empty-history">История пока пуста.</p>
+      <ul id="history"></ul>
+      <button id="clear" type="button" disabled>Очистить сеанс</button>
+    </aside>
+  </div>
+</body>
+</html>
