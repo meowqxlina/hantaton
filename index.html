@@ -79,8 +79,10 @@
             <section class="original" aria-label="Оригинал документа">
               <div class="finding-nav" id="finding-nav" hidden>
                 <small>Цветом отмечены фрагменты с замечаниями.</small>
-                <div><button id="restore-preview" type="button" hidden>Вёрстка Word</button><button id="zoom" type="button" hidden aria-pressed="false">100%</button><button id="previous" type="button" title="Предыдущее замечание" aria-label="Предыдущее замечание">‹</button><button id="next" type="button" title="Следующее замечание" aria-label="Следующее замечание">›</button></div>
+                <div><button id="zoom" type="button" hidden aria-pressed="false">100%</button><button id="previous" type="button" title="Предыдущее замечание" aria-label="Предыдущее замечание">‹</button><button id="next" type="button" title="Следующее замечание" aria-label="Следующее замечание">›</button></div>
               </div>
+              <div id="reader-notice" class="reader-notice" hidden><p id="reader-message" role="status"></p><button id="retry-preview" type="button" hidden>Повторить</button></div>
+              <p id="jump-message" class="status" role="status"></p>
               <iframe id="word-preview" sandbox="allow-scripts" title="Оригинальная вёрстка Word" hidden></iframe>
               <div id="preview" class="paper"></div>
             </section>

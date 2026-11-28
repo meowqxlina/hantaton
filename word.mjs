@@ -211,11 +211,12 @@ export async function patchWord(file, report, edits, preview = false) {
   const doc = parseWordXml(parts['word/document.xml']);
   const namespace = doc.documentElement.namespaceURI;
   const skipped = new Set(edits);
+  const previewRanges = new Map();
   let start = 0;
   for (const paragraph of wordParagraphs(doc)) {
     let tokens = locateTokens(paragraph, namespace, start);
     const end = tokens.at(-1)?.end ?? start;
-    const matches = edits.filter((edit) => start <= edit.start && edit.end <= end);
+    const matches = edits.filter((edit) => preview ? edit.start < end && start < edit.end : start <= edit.start && edit.end <= end);
     if (preview && matches.length) {
       const cuts = [...new Set(matches.flatMap((edit) => [edit.start, edit.end]))].sort((a, b) => a - b);
       splitPlainRuns(tokens, cuts, namespace);
@@ -225,6 +226,9 @@ export async function patchWord(file, report, edits, preview = false) {
       const anchors = tokens.filter((token) => token.end > edit.start && token.start < edit.end);
       if (!anchors.length || report.text.slice(edit.start, edit.end) !== edit.original) continue;
       if (preview) {
+        const range = previewRanges.get(edit) ?? { first: anchors[0].anchor };
+        range.last = anchors.at(-1).anchor;
+        previewRanges.set(edit, range);
         for (const { element } of anchors) {
           if (element.parentElement.localName === 'r') shadeRun(element.parentElement, doc, MARK_COLORS[edit.type] ?? MARK_COLORS.punctuation);
         }
@@ -246,6 +250,25 @@ export async function patchWord(file, report, edits, preview = false) {
     }
     start = end + 1;
   }
+  const bookmarks = new Map();
+  if (previewRanges.size) {
+    let nextId = 1;
+    const used = new Set([...doc.getElementsByTagNameNS(namespace, 'bookmarkStart')].map((element) => element.getAttributeNS(namespace, 'id')));
+    const prefix = `dt${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
+    function point(anchor, side, name) {
+      while (used.has(String(nextId))) nextId += 1;
+      const id = String(nextId++);
+      const begin = wordElement(doc, 'bookmarkStart', id);
+      begin.setAttributeNS(namespace, 'w:name', name);
+      anchor[side](begin, wordElement(doc, 'bookmarkEnd', id));
+    }
+    for (const [edit, { first, last }] of previewRanges) {
+      const name = `${prefix}_${bookmarks.size}`;
+      point(first, 'before', `${name}_a`);
+      point(last, 'after', `${name}_b`);
+      bookmarks.set(edit, name);
+    }
+  }
   const serializer = new XMLSerializer();
   parts['word/document.xml'] = strToU8(HEADER + serializer.serializeToString(doc));
   if (preview) {
@@ -257,5 +280,5 @@ export async function patchWord(file, report, edits, preview = false) {
       parts[name] = strToU8(HEADER + serializer.serializeToString(links));
     }
   }
-  return { file: new Blob([zipSync(parts)], { type: DOCX }), skipped: [...skipped] };
+  return { file: new Blob([zipSync(parts)], { type: DOCX }), skipped: [...skipped], bookmarks };
 }

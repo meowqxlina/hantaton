@@ -15,11 +15,12 @@ let index = null;
 let busy = false;
 let filter = '';
 let activeMark = null;
-let lastMark = null;
+let lastFinding;
 let queue = [];
 let aiAvailable = false;
 let previewToken = 0;
 let previewTimeout;
+let wordReader = null;
 
 const selection = () => [...(folder.files.length ? folder.files : input.files)];
 const chosen = (error) => decisions.get(current)?.get(error) ?? '';
@@ -71,6 +72,24 @@ function recommendation(error) {
   return error.type === 'punctuation' && error.original === ',' && error.suggestion === ', ' ? 'Добавить пробел после запятой' : error.suggestion;
 }
 
+function context(error, corrected = false) {
+  const text = current.text;
+  const before = (text.slice(Math.max(0, error.start - 110), error.start).split('\n').at(-1).match(/(?:\S+\s*){1,3}$/u) ?? [''])[0];
+  const after = (text.slice(error.end, error.end + 110).split('\n')[0].match(/^(?:\s*\S+){1,3}/u) ?? [''])[0];
+  const target = node('mark', corrected ? error.suggestion : error.original);
+  return [before, target, after];
+}
+
+function findingLink(error) {
+  const link = node('button');
+  link.type = 'button';
+  link.className = 'finding-link';
+  link.title = 'Показать место в документе';
+  link.append(...context(error));
+  link.onclick = () => jumpToFinding(error);
+  return link;
+}
+
 function sourceOf(error) {
   return [error.source, error.reference].filter(Boolean).join(' · ');
 }
@@ -93,7 +112,7 @@ function positionTooltip() {
 function showTooltip(mark, error) {
   hideTooltip();
   activeMark = mark;
-  lastMark = mark;
+  lastFinding = error;
   const tooltip = get('tooltip');
   tooltip.replaceChildren(node('strong', recommendation(error)), node('small', error.reason));
   tooltip.hidden = false;
@@ -128,8 +147,9 @@ function renderCards(items) {
     card.className = `error-card ${error.type} ${state}`;
     const badge = node('strong', labels[error.type]);
     badge.className = 'badge';
-    const suggestion = node('p', recommendation(error));
+    const suggestion = node('p');
     suggestion.className = 'suggestion';
+    suggestion.append(...context(error, true));
     const label = node('small', sourceOf(error));
     const action = node('div');
     action.className = 'card-actions';
@@ -144,22 +164,46 @@ function renderCards(items) {
         : applyChoice([error], state === key ? '' : key, buttonId);
       action.append(button);
     }
-    card.append(badge, node('p', error.original), suggestion, label, action);
+    card.append(badge, findingLink(error), suggestion, node('p', error.reason), label, action);
+    card.addEventListener('click', (event) => {
+      if (!event.target.closest('button')) jumpToFinding(error);
+    });
     return card;
   });
   get('cards').replaceChildren(...(list.length ? list : [node('p', 'Нет замечаний по выбранным правилам.')]));
 }
 
+function readerNotice(message = '', failed = false) {
+  get('reader-notice').hidden = !message;
+  get('reader-message').textContent = message;
+  get('retry-preview').hidden = !failed;
+}
+
+function freshFrame() {
+  const previous = get('word-preview');
+  const frame = previous.cloneNode(false);
+  frame.removeAttribute('src');
+  frame.hidden = true;
+  previous.replaceWith(frame);
+  return frame;
+}
+
 function cancelWordPreview() {
   previewToken += 1;
   clearTimeout(previewTimeout);
-  const frame = get('word-preview');
-  frame.hidden = true;
-  frame.removeAttribute('src');
+  wordReader = null;
+  if (get('word-preview').hasAttribute('src')) freshFrame();
   get('preview').hidden = false;
-  get('restore-preview').hidden = true;
   get('zoom').hidden = true;
   get('zoom').setAttribute('aria-pressed', 'false');
+  readerNotice();
+}
+
+function readerFailed() {
+  const pending = wordReader?.pending;
+  cancelWordPreview();
+  readerNotice('Предпросмотр Word не открылся. Ниже показан извлечённый текст.', true);
+  if (pending) showPlainFinding(pending);
 }
 
 async function renderWordPreview(report, selected) {
@@ -167,35 +211,75 @@ async function renderWordPreview(report, selected) {
   const file = originalFiles.get(report);
   if (!file || !/\.docx$/i.test(report.name)) return;
   const token = previewToken;
+  wordReader = { token };
+  readerNotice('Подготавливаем предпросмотр Word…');
+  previewTimeout = setTimeout(() => { if (token === previewToken) readerFailed(); }, 30000);
   try {
     const { patchWord } = await import('./word.mjs');
     const suggested = await patchWord(file, report, selected, true);
     const bytes = await suggested.file.arrayBuffer();
     if (token !== previewToken) return;
-    const frame = get('word-preview');
-    frame.onload = () => {
-      if (token !== previewToken) return;
-      frame.contentWindow.postMessage({ kind: 'render-docx', token, bytes }, '*', [bytes]);
-    };
-    frame.src = './preview.html';
-    previewTimeout = setTimeout(() => { if (token === previewToken) cancelWordPreview(); }, 8000);
+    wordReader.bytes = bytes;
+    wordReader.bookmarks = suggested.bookmarks;
+    freshFrame().src = `./preview.html#${token}`;
   } catch {
-    if (token === previewToken) cancelWordPreview();
+    if (token === previewToken) readerFailed();
   }
 }
 
 window.addEventListener('message', (event) => {
   const frame = get('word-preview');
-  if (event.source !== frame.contentWindow || event.origin !== 'null' || event.data?.token !== previewToken) return;
+  if (event.source !== frame.contentWindow || event.origin !== 'null' || !wordReader || event.data?.token !== wordReader.token) return;
+  if (event.data.kind === 'reader-ready') {
+    const bytes = wordReader.bytes;
+    if (!bytes) return;
+    wordReader.bytes = null;
+    frame.contentWindow.postMessage({ kind: 'render-docx', token: wordReader.token, bytes }, '*', [bytes]);
+    return;
+  }
+  if (event.data.kind === 'jump-failed') {
+    get('jump-message').textContent = 'В Word не удалось выделить это место. Оно видно в контексте замечания.';
+    return;
+  }
+  if (event.data.kind !== 'reader-result') return;
   clearTimeout(previewTimeout);
-  frame.hidden = !event.data.rendered;
-  get('preview').hidden = Boolean(event.data.rendered);
-  get('zoom').hidden = !event.data.rendered;
+  if (!event.data.rendered) { readerFailed(); return; }
+  wordReader.rendered = true;
+  frame.hidden = false;
+  get('preview').hidden = true;
+  get('zoom').hidden = false;
+  readerNotice();
+  if (wordReader.pending) jumpToFinding(wordReader.pending);
 });
+
+function showPlainFinding(error) {
+  const mark = get('preview').querySelector(`[data-finding="${current.errors.indexOf(error)}"]`);
+  if (mark) mark.focus();
+  else get('jump-message').textContent = 'Выбранное замечание пересекается с другим выделением. Фрагмент указан в карточке.';
+}
+
+function jumpToFinding(error) {
+  lastFinding = error;
+  get('jump-message').textContent = '';
+  const fromTable = get('tab-table').getAttribute('aria-selected') === 'true';
+  switchTab('preview', fromTable);
+  if (!wordReader) { showPlainFinding(error); return; }
+  if (!wordReader.rendered) { wordReader.pending = error; return; }
+  wordReader.pending = null;
+  const name = wordReader.bookmarks.get(error);
+  if (!name) {
+    get('jump-message').textContent = 'У замечания нет видимой привязки в Word. Фрагмент указан в карточке.';
+    return;
+  }
+  const frame = get('word-preview');
+  frame.scrollIntoView({ block: 'nearest' });
+  frame.contentWindow.postMessage({ kind: 'jump-docx', token: wordReader.token, name }, '*');
+}
 
 function renderFindings() {
   hideTooltip();
-  lastMark = null;
+  lastFinding = null;
+  get('jump-message').textContent = '';
   const selected = selectedErrors();
   get('no-findings').hidden = selected.length > 0;
   get('table-wrap').hidden = selected.length === 0;
@@ -205,7 +289,16 @@ function renderFindings() {
     badge.className = `badge ${error.type}`;
     const type = node('td');
     type.append(badge);
-    const cells = [type, node('td', error.original), node('td', recommendation(error)), node('td', error.reason), node('td', sourceOf(error))];
+    row.className = error.type;
+    row.addEventListener('click', (event) => { if (!event.target.closest('button')) jumpToFinding(error); });
+    const initial = node('td');
+    initial.append(findingLink(error));
+    const corrected = node('td');
+    corrected.className = 'corrected-context';
+    const correction = node('span');
+    correction.append(...context(error, true));
+    corrected.append(correction);
+    const cells = [type, initial, corrected, node('td', error.reason), node('td', sourceOf(error))];
     for (const [index, label] of ['Тип', 'В документе', 'Рекомендация', 'Объяснение', 'Источник'].entries()) cells[index].dataset.label = label;
     row.append(...cells);
     return row;
@@ -219,6 +312,7 @@ function renderFindings() {
     }
     const mark = node('mark', part.text);
     mark.className = part.finding.type;
+    mark.dataset.finding = current.errors.indexOf(part.finding);
     mark.tabIndex = 0;
     mark.addEventListener('pointerenter', () => showTooltip(mark, part.finding));
     mark.addEventListener('pointerleave', () => { if (document.activeElement !== mark) hideTooltip(); });
@@ -294,13 +388,16 @@ function showResult(report) {
 function passport(report) {
   const summary = node('div');
   summary.className = 'passport';
+  const total = report.errors.length;
   const counts = new Map();
   for (const { type } of report.errors) counts.set(type, (counts.get(type) ?? 0) + 1);
-  summary.append(node('strong', 'Паспорт документа'), node('span', `${report.pages_estimated ? 'Оценка страниц' : 'Страниц'}: ${report.pages} · замечаний: ${report.errors.length}`),
-    node('small', `ФИО и должности: ${report.errors.filter(critical).length} · режим: ${report.mode === 'ai' ? 'ИИ' : 'базовый'}`));
-  const details = node('dl');
-  for (const [type, count] of counts) details.append(node('dt', labels[type]), node('dd', count));
-  if (counts.size) summary.append(details);
+  const highest = Math.max(0, ...counts.values());
+  const leaders = [...counts].filter(([, count]) => count === highest).map(([type]) => labels[type].toLowerCase());
+  const plural = new Intl.PluralRules('ru').select(total);
+  const count = `${total} ${({ one: 'замечание', few: 'замечания' })[plural] ?? 'замечаний'}`;
+  summary.append(node('strong', count));
+  if (total) summary.append(node('small', leaders.length === 1 ? `Чаще всего — ${leaders[0]}.` : leaders.length <= 3
+    ? `Примерно поровну: ${leaders.join(', ')}.` : 'Замечания разных типов.'));
   return summary;
 }
 
@@ -435,14 +532,10 @@ function resetResult() {
 }
 
 function moveToFinding(step) {
-  if (!get('word-preview').hidden) get('restore-preview').hidden = false;
-  get('zoom').hidden = true;
-  get('word-preview').hidden = true;
-  get('preview').hidden = false;
-  const marks = [...get('preview').querySelectorAll('mark')];
-  const currentIndex = marks.indexOf(lastMark);
-  const next = currentIndex === -1 && step < 0 ? marks.length - 1 : (currentIndex + step + marks.length) % marks.length;
-  marks[next]?.focus();
+  const findings = selectedErrors();
+  const currentIndex = findings.indexOf(lastFinding);
+  const next = currentIndex === -1 && step < 0 ? findings.length - 1 : (currentIndex + step + findings.length) % findings.length;
+  if (findings[next]) jumpToFinding(findings[next]);
 }
 
 for (const name of tabs) {
@@ -457,13 +550,7 @@ for (const name of tabs) {
 }
 get('previous').onclick = () => moveToFinding(-1);
 get('next').onclick = () => moveToFinding(1);
-get('restore-preview').onclick = () => {
-  hideTooltip();
-  get('preview').hidden = true;
-  get('word-preview').hidden = false;
-  get('restore-preview').hidden = true;
-  get('zoom').hidden = false;
-};
+get('retry-preview').onclick = () => renderWordPreview(current, selectedErrors());
 get('zoom').onclick = () => {
   const button = get('zoom');
   const enable = button.getAttribute('aria-pressed') !== 'true';
