@@ -10,6 +10,7 @@ const XML = 'http://www.w3.org/XML/1998/namespace';
 const TYPES = 'http://schemas.openxmlformats.org/package/2006/content-types';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const PAGE = '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1276" w:bottom="1134" w:left="1559" w:header="720" w:footer="720" w:gutter="0"/>';
+const MARK_COLORS = { spelling: 'FFF1A8', punctuation: 'FFE4BA', fio: 'FFD2D7', position: 'FFD2D7', toponym: 'CFE6FF', organization: 'CDEFD6' };
 
 const escapeXml = (text) => text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]/gu, '\uFFFD')
   .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -183,4 +184,78 @@ export async function annotateWord(file, report) {
     parts[name] = strToU8(HEADER + serializer.serializeToString(xml));
   }
   return new Blob([zipSync(parts)], { type: DOCX });
+}
+
+function shadeRun(run, doc, color) {
+  const namespace = run.namespaceURI;
+  let properties = [...run.children].find((child) => child.namespaceURI === namespace && child.localName === 'rPr');
+  if (!properties) {
+    properties = wordElement(doc, 'rPr');
+    run.prepend(properties);
+  }
+  for (const child of [...properties.children]) {
+    if (child.namespaceURI === namespace && ['shd', 'highlight', 'u'].includes(child.localName)) child.remove();
+  }
+  const underline = wordElement(doc, 'u');
+  underline.setAttributeNS(namespace, 'w:val', 'single');
+  const shade = wordElement(doc, 'shd');
+  shade.setAttributeNS(namespace, 'w:val', 'clear');
+  shade.setAttributeNS(namespace, 'w:fill', color);
+  properties.append(underline, shade);
+}
+
+// This writes a separate package. Only the main text XML is changed for corrections.
+export async function patchWord(file, report, edits, preview = false) {
+  if (!edits.length && !preview) return { file, skipped: [] };
+  const parts = await readWordPackage(new Uint8Array(await file.arrayBuffer()), true);
+  const doc = parseWordXml(parts['word/document.xml']);
+  const namespace = doc.documentElement.namespaceURI;
+  const skipped = new Set(edits);
+  let start = 0;
+  for (const paragraph of wordParagraphs(doc)) {
+    let tokens = locateTokens(paragraph, namespace, start);
+    const end = tokens.at(-1)?.end ?? start;
+    const matches = edits.filter((edit) => start <= edit.start && edit.end <= end);
+    if (preview && matches.length) {
+      const cuts = [...new Set(matches.flatMap((edit) => [edit.start, edit.end]))].sort((a, b) => a - b);
+      splitPlainRuns(tokens, cuts, namespace);
+      tokens = locateTokens(paragraph, namespace, start);
+    }
+    for (const edit of [...matches].sort((a, b) => b.start - a.start)) {
+      const anchors = tokens.filter((token) => token.end > edit.start && token.start < edit.end);
+      if (!anchors.length || report.text.slice(edit.start, edit.end) !== edit.original) continue;
+      if (preview) {
+        for (const { element } of anchors) {
+          if (element.parentElement.localName === 'r') shadeRun(element.parentElement, doc, MARK_COLORS[edit.type] ?? MARK_COLORS.punctuation);
+        }
+      } else {
+        if (anchors.some(({ element }) => element.localName !== 't' || element.parentElement.localName !== 'r') || /[\t\r\n]/.test(edit.suggestion)) continue;
+        let replacement = Array.from(edit.suggestion);
+        for (const [index, anchor] of anchors.entries()) {
+          const from = Math.max(0, edit.start - anchor.start);
+          const to = Math.min(anchor.end, edit.end) - anchor.start;
+          const node = anchor.element;
+          const count = index === anchors.length - 1 ? replacement.length : Array.from(anchor.text.slice(from, to)).length;
+          const inserted = replacement.slice(0, count).join('');
+          replacement = replacement.slice(count);
+          node.textContent = node.textContent.slice(0, from) + inserted + node.textContent.slice(to);
+          node.setAttributeNS(XML, 'xml:space', 'preserve');
+        }
+      }
+      skipped.delete(edit);
+    }
+    start = end + 1;
+  }
+  const serializer = new XMLSerializer();
+  parts['word/document.xml'] = strToU8(HEADER + serializer.serializeToString(doc));
+  if (preview) {
+    for (const name of Object.keys(parts).filter((name) => name.endsWith('.rels'))) {
+      const links = parseWordXml(parts[name]);
+      for (const link of [...links.getElementsByTagNameNS(PACKAGE, 'Relationship')]) {
+        if (link.getAttribute('TargetMode')?.toLowerCase() === 'external') link.remove();
+      }
+      parts[name] = strToU8(HEADER + serializer.serializeToString(links));
+    }
+  }
+  return { file: new Blob([zipSync(parts)], { type: DOCX }), skipped: [...skipped] };
 }

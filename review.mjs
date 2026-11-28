@@ -1,5 +1,8 @@
 export const labels = {
+  spelling: 'Орфография',
   punctuation: 'Пунктуация',
+  fio: 'ФИО',
+  position: 'Должность',
   toponym: 'Топоним',
   organization: 'Организация',
 };
