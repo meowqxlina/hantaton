@@ -4,64 +4,92 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
-  <meta name="description" content="Проверка деловых писем по правилам пунктуации и региональным справочникам прямо в браузере.">
-  <title>ДелоТекст — проверка деловых писем</title>
+  <meta name="description" content="ДелоТекст — проверка официальной деловой переписки в браузере.">
+  <title>ДелоТекст — проверка деловой переписки</title>
   <link rel="stylesheet" href="./site.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-  <div class="layout">
-    <header class="hero">
-      <h1>ДелоТекст</h1>
-      <p>Проверка официальной деловой переписки</p>
-    </header>
-    <main>
-      <section class="panel" aria-labelledby="upload-title">
-        <h2 id="upload-title">Проверка документа</h2>
-        <p>Проверяем пробелы после запятых и возможные расхождения в названиях населённых пунктов и организаций. Файл обрабатывается в браузере.</p>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z M14 3v6h6 M8 15l2 2 5-5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s7-3 7-10V5l-7-3-7 3v7c0 7 7 10 7 10z M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.5-3A8 8 0 1 1 20 11.5z M9 10h6m-6 4h4"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand"><span class="brand-icon"><svg aria-hidden="true"><use href="#i-file"/></svg></span><span>ДелоТекст</span></div>
+      <span class="privacy" title="Документы обрабатываются на этом устройстве"><svg aria-hidden="true"><use href="#i-shield"/></svg> Локальная обработка</span>
+    </div>
+  </header>
+  <div class="shell layout">
+    <main id="main-content">
+      <section class="intro" aria-labelledby="page-title">
+        <h1 id="page-title">Проверка деловой переписки</h1>
+        <p>Пунктуация и сверка названий со справочниками</p>
+      </section>
+      <section class="panel upload-panel" aria-labelledby="upload-title">
+        <h2 id="upload-title">Новый документ</h2>
         <form id="upload-form">
-          <div class="file-box">
-            <label for="document">Выберите документ</label>
+          <div class="file-box" id="file-box">
+            <svg class="upload-icon" aria-hidden="true"><use href="#i-upload"/></svg>
+            <label for="document">Выберите файл</label>
             <input id="document" type="file" accept=".docx,.pdf,.txt" aria-describedby="file-help">
-            <small id="file-help">DOCX, PDF с текстовым слоем или TXT · до 10 МБ</small>
+            <span id="file-name">или перетащите его сюда</span>
+            <small id="file-help">DOCX, PDF с текстом, TXT · до 10 МБ</small>
           </div>
           <div class="actions">
-            <button id="check" class="primary" disabled>Проверить документ</button>
+            <button id="check" class="primary" disabled><svg aria-hidden="true"><use href="#i-file"/></svg> Проверить документ</button>
             <button id="demo" type="button" disabled>Тестовое письмо</button>
           </div>
         </form>
-        <p id="status" class="status" role="status" aria-live="polite"></p>
-        <noscript>Для проверки документов включите JavaScript в браузере.</noscript>
+        <p id="status" class="status" role="status"></p>
+        <noscript>Для проверки документов включите JavaScript.</noscript>
       </section>
-      <section id="result" class="panel" aria-labelledby="result-title" hidden>
-        <h2 id="result-title" tabindex="-1">Результат проверки</h2>
-        <p id="document-name" class="document-name"></p>
+      <section id="result" class="panel result" aria-labelledby="result-title" hidden>
+        <div class="result-heading">
+          <div><h2 id="result-title" tabindex="-1">Результат проверки</h2><p id="document-name" class="document-name"></p></div>
+          <button id="save" type="button"><svg aria-hidden="true"><use href="#i-chat"/></svg><span id="save-label">Сохранить в чаты</span></button>
+        </div>
         <dl id="metrics" class="metrics"></dl>
-        <details open>
-          <summary>Текст с замечаниями</summary>
+        <div class="tabs" role="tablist" aria-label="Результаты проверки">
+          <button id="tab-preview" role="tab" aria-selected="true" aria-controls="panel-preview"><svg aria-hidden="true"><use href="#i-file"/></svg> Документ</button>
+          <button id="tab-table" role="tab" aria-selected="false" aria-controls="panel-table" tabindex="-1"><svg aria-hidden="true"><use href="#i-table"/></svg> Таблица замечаний</button>
+        </div>
+        <fieldset id="filters" class="filters" hidden><legend>Виды замечаний</legend><div id="filter-options"></div></fieldset>
+        <div id="panel-preview" role="tabpanel" aria-labelledby="tab-preview">
+          <div class="finding-nav" id="finding-nav" hidden>
+            <small>Наведите на выделение или выберите его, чтобы увидеть подсказку.</small>
+            <div><button id="previous" type="button" title="Предыдущее замечание" aria-label="Предыдущее замечание">‹</button><button id="next" type="button" title="Следующее замечание" aria-label="Следующее замечание">›</button></div>
+          </div>
           <div id="preview" class="paper"></div>
-        </details>
-        <details open>
-          <summary>Список замечаний</summary>
-          <label id="filter-label" class="filter" hidden>Категория <select id="filter"></select></label>
-          <ol id="findings" class="findings"></ol>
-          <p id="no-findings" hidden>Доступные правила проверки не нашли замечаний.</p>
-        </details>
-        <div class="actions">
-          <button id="save" type="button">Сохранить в историю</button>
-          <button id="word" type="button">Скачать Word с комментариями</button>
+        </div>
+        <div id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+          <div class="table-wrap" id="table-wrap">
+            <table><thead><tr><th scope="col">Тип</th><th scope="col">В документе</th><th scope="col">Рекомендация</th><th scope="col">Объяснение</th></tr></thead><tbody id="findings"></tbody></table>
+          </div>
+          <p id="no-findings" class="empty" hidden>Нет замечаний по выбранным правилам.</p>
+        </div>
+        <div class="actions exports">
+          <button id="word" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg> Word с комментариями</button>
           <button id="json" type="button">Скачать JSON</button>
         </div>
-        <small>Word содержит текстовую копию документа с комментариями к замечаниям.</small>
+        <small id="export-note" class="export-note"></small>
       </section>
     </main>
     <aside class="panel history" aria-labelledby="history-title">
-      <h2 id="history-title">История</h2>
-      <p>До 10 проверок в текущей вкладке. При обновлении страницы история очищается.</p>
-      <p id="empty-history">История пока пуста.</p>
+      <div class="history-heading"><svg aria-hidden="true"><use href="#i-chat"/></svg><h2 id="history-title">Чаты проверок</h2></div>
+      <button id="new" class="new-chat" type="button" disabled><svg aria-hidden="true"><use href="#i-add"/></svg> Новая проверка</button>
+      <p id="empty-history" class="empty">Сохранённые проверки появятся здесь.</p>
       <ul id="history"></ul>
-      <button id="clear" type="button" disabled>Очистить сеанс</button>
+      <details class="privacy-note"><summary><svg aria-hidden="true"><use href="#i-shield"/></svg> Хранение документов</summary><p>До 10 проверок остаются в памяти этой вкладки. При её закрытии или обновлении чаты очищаются.</p></details>
+      <button id="clear" class="text-button" type="button" disabled>Очистить сеанс</button>
     </aside>
   </div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </body>
 </html>
