@@ -10,6 +10,8 @@ const originalFiles = new WeakMap();
 const decisions = new WeakMap();
 const demoText = 'О проведении мероприятий\n\nПросим направить акты,протоколы и документы по населённому пункту Зайцефа Речка.\n';
 const tabs = ['preview', 'table'];
+const configuredApi = document.querySelector('meta[name="delotext-api-origin"]')?.content.trim();
+const apiBase = configuredApi && /^https:\/\/[^/?#@]+$/u.test(configuredApi) ? `${configuredApi}/` : './';
 let current = null;
 let index = null;
 let busy = false;
@@ -46,11 +48,13 @@ function controls() {
   get('check').disabled = busy || !index || !files.length;
   get('demo').disabled = busy || !index;
   get('ai').disabled = busy;
+  get('lite-key').disabled = busy;
+  get('direct-ai-key').hidden = aiAvailable || !get('ai').checked;
   const saved = current && history.includes(current);
   get('save').disabled = busy || !current || saved;
   get('save-label').textContent = saved ? 'Сохранено в чатах' : 'Сохранить в чаты';
   get('new').disabled = busy || !(current || files.length);
-  get('clear').disabled = busy || !(current || history.length || files.length || queue.length);
+  get('clear').disabled = busy || !(current || history.length || files.length || queue.length || get('lite-key').value);
   get('word').disabled = busy || !current || /\.pdf$/i.test(current.name) || !current.errors.some((error) => chosen(error) === 'accepted');
   get('csv').disabled = busy || !queue.length;
   for (const button of get('history').querySelectorAll('button')) button.disabled = busy;
@@ -467,12 +471,15 @@ function renderHistory() {
   controls();
 }
 
-async function checkOne(file, useAi) {
+async function checkOne(file, useAi, key) {
   const start = performance.now();
   const result = await readDocument(file);
   let errors;
-  if (useAi) {
-    const response = await fetch('./api/review', {
+  if (useAi && key) {
+    const { reviewWithLiteRouter } = await import('./literouter.mjs');
+    errors = await reviewWithLiteRouter(result.text, key, review(result.text, index));
+  } else if (useAi) {
+    const response = await fetch(`${apiBase}api/review`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: result.text }),
     });
     if (!response.ok) throw new Error('Сервис ИИ не выполнил проверку. Можно повторить в базовом режиме.');
@@ -502,7 +509,13 @@ function updateQueue() {
 
 async function run(files, demo = false) {
   if (!files.length || !index || busy) return;
-  const useAi = !demo && aiAvailable && get('ai').checked;
+  const useAi = !demo && get('ai').checked;
+  const key = useAi && !aiAvailable ? get('lite-key').value.trim() : '';
+  if (useAi && !aiAvailable && !key) {
+    status('Введите ключ LiteRouter для проверки с DeepSeek.', true);
+    get('lite-key').focus();
+    return;
+  }
   busy = true;
   controls();
   status('Подготавливаем документы…');
@@ -510,7 +523,7 @@ async function run(files, demo = false) {
     const documents = await batchFiles(files);
     if (documents.length === 1 && (demo || !(/\.zip$/i.test(files[0].name) || folder.files.length))) {
       status('Проверяем документ…');
-      showResult(await checkOne(documents[0], useAi));
+      showResult(await checkOne(documents[0], useAi, key));
       status();
       return;
     }
@@ -524,7 +537,7 @@ async function run(files, demo = false) {
     for (const file of documents) {
       get('queue-status').textContent = `Проверяем ${queue.length + 1} из ${documents.length}. ${file.name}`;
       try {
-        queue.push({ name: file.name, report: await checkOne(file, useAi) });
+        queue.push({ name: file.name, report: await checkOne(file, useAi, key) });
       } catch (error) {
         queue.push({ name: file.name, error: error.message });
       }
@@ -595,6 +608,8 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hi
 
 input.onchange = () => { folder.value = ''; get('ai').checked = false; status(); controls(); };
 folder.onchange = () => { input.value = ''; get('ai').checked = false; status(); controls(); };
+get('ai').onchange = controls;
+get('lite-key').oninput = controls;
 const drop = get('file-box');
 drop.ondragover = (event) => {
   if (!event.dataTransfer.types.includes('Files')) return;
@@ -623,6 +638,7 @@ get('new').onclick = resetResult;
 get('clear').onclick = () => {
   history.length = 0;
   queue = [];
+  get('lite-key').value = '';
   updateQueue();
   get('queue').hidden = true;
   get('queue-status').textContent = '';
@@ -667,8 +683,9 @@ try {
   status('Не удалось загрузить справочники. Обновите страницу.', true);
 }
 
-fetch('./api/status', { headers: { Accept: 'application/json' } }).then(async (response) => {
+fetch(`${apiBase}api/status`, { headers: { Accept: 'application/json' } }).then(async (response) => {
   if (!response.ok) return;
   aiAvailable = (await response.json()).available === true;
-  get('ai-option').hidden = !aiAvailable;
+  if (aiAvailable) get('lite-key').value = '';
+  controls();
 }).catch(() => {});

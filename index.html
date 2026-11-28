@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'self'">
+  <meta name="delotext-api-origin" content="">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.literouter.com; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'self'">
   <meta name="description" content="ДелоТекст — проверка официальной деловой переписки в браузере.">
   <title>ДелоТекст — проверка деловой переписки</title>
   <link rel="stylesheet" href="./site.css?v=word-compat-1">
-  <script type="module" src="./app.mjs?v=word-compat-1"></script>
+  <script type="module" src="./app.mjs?v=direct-ai-1"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,7 +39,8 @@
           <summary><svg aria-hidden="true"><use href="#i-shield"/></svg> Защита документов</summary>
           <p>В базовом режиме файлы, текст и замечания остаются в памяти вкладки. История очищается при закрытии, обновлении страницы или по кнопке «Очистить сеанс». Предпросмотр изолирован и блокирует загрузку внешних ресурсов из документа.</p>
         </details>
-        <label id="ai-option" class="ai-option" hidden><input id="ai" type="checkbox"> Разрешаю передать текст выбранных документов и справочные совпадения в настроенный сервис ИИ</label>
+        <label id="ai-option" class="ai-option"><input id="ai" type="checkbox"> Проверить с DeepSeek. Разрешаю отправить извлечённый текст и справочные совпадения в ИИ.</label>
+        <label id="direct-ai-key" class="ai-option" hidden>Ключ LiteRouter <input id="lite-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-note"><small id="key-note">Хранится до обновления или закрытия вкладки.</small></label>
         <form id="upload-form">
           <div class="file-box" id="file-box">
             <svg class="upload-icon" aria-hidden="true"><use href="#i-upload"/></svg>

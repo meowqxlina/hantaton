@@ -107,6 +107,7 @@ tr:hover td { background: #f7fbff; }
 .protection p { margin-top: .48rem; max-width: 72ch; }
 .ai-option,.legal-filter { display: block; margin: .55rem 0 .85rem; font-size: .9rem; overflow-wrap: anywhere; }
 .ai-option input,.legal-filter input { accent-color: var(--blue); }
+#lite-key { display: block; width: min(100%, 28rem); margin: .3rem 0; padding: .45rem; border: 1px solid var(--border); border-radius: .35rem; }
 .split-view { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(205px, 1fr); gap: .8rem; }
 .original,.decisions { min-width: 0; }
 .decisions h3 { margin: .2rem 0 .6rem; font-size: 1rem; }
