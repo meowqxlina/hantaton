@@ -273,7 +273,14 @@ export async function patchWord(file, report, edits, preview = false) {
   parts['word/document.xml'] = strToU8(HEADER + serializer.serializeToString(doc));
   if (preview) {
     for (const name of Object.keys(parts).filter((name) => name.endsWith('.rels'))) {
-      const links = parseWordXml(parts[name]);
+      let links;
+      try {
+        links = parseWordXml(parts[name]);
+      } catch {
+        // Broken optional relationships must not prevent reading the body.
+        delete parts[name];
+        continue;
+      }
       for (const link of [...links.getElementsByTagNameNS(PACKAGE, 'Relationship')]) {
         if (link.getAttribute('TargetMode')?.toLowerCase() === 'external') link.remove();
       }

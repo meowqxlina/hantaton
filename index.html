@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'self'">
   <meta name="description" content="ДелоТекст — проверка официальной деловой переписки в браузере.">
   <title>ДелоТекст — проверка деловой переписки</title>
-  <link rel="stylesheet" href="./site.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./site.css?v=word-compat-1">
+  <script type="module" src="./app.mjs?v=word-compat-1"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -84,6 +84,7 @@
               <div id="reader-notice" class="reader-notice" hidden><p id="reader-message" role="status"></p><button id="retry-preview" type="button" hidden>Повторить</button></div>
               <p id="jump-message" class="status" role="status"></p>
               <iframe id="word-preview" sandbox="allow-scripts" title="Оригинальная вёрстка Word" hidden></iframe>
+              <div id="compatible-preview" class="compatible-preview" aria-label="Совместимый просмотр DOCX" hidden></div>
               <div id="preview" class="paper"></div>
             </section>
             <section class="decisions" aria-label="Решения по замечаниям"><h3>Замечания</h3><div id="cards"></div></section>

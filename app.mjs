@@ -193,17 +193,39 @@ function cancelWordPreview() {
   clearTimeout(previewTimeout);
   wordReader = null;
   if (get('word-preview').hasAttribute('src')) freshFrame();
+  get('compatible-preview').hidden = true;
+  get('compatible-preview').replaceChildren();
   get('preview').hidden = false;
   get('zoom').hidden = true;
   get('zoom').setAttribute('aria-pressed', 'false');
   readerNotice();
 }
 
-function readerFailed() {
-  const pending = wordReader?.pending;
+async function readerFailed() {
+  const { report, selected, pending } = wordReader;
   cancelWordPreview();
-  readerNotice('Предпросмотр Word не открылся. Ниже показан извлечённый текст.', true);
-  if (pending) showPlainFinding(pending);
+  const token = previewToken;
+  wordReader = { token, pending };
+  readerNotice('Открываем DOCX в режиме совместимости…');
+  try {
+    const { compatiblePreview } = await import('./word-compatible.mjs');
+    const { page, marks } = await compatiblePreview(originalFiles.get(report), report, selected);
+    if (token !== previewToken) return;
+    const container = get('compatible-preview');
+    container.replaceChildren(page);
+    container.hidden = false;
+    get('preview').hidden = true;
+    wordReader.marks = marks;
+    wordReader.rendered = true;
+    readerNotice('DOCX открыт в режиме совместимости. Таблицы и основное форматирование доступны. Разбивка на страницы, рисунки и колонтитулы могут отличаться.', true);
+    if (wordReader.pending) jumpToFinding(wordReader.pending);
+  } catch {
+    if (token !== previewToken) return;
+    const finding = wordReader.pending;
+    wordReader = null;
+    readerNotice('Этот DOCX удалось прочитать только как текст.', true);
+    if (finding) showPlainFinding(finding);
+  }
 }
 
 async function renderWordPreview(report, selected) {
@@ -211,9 +233,9 @@ async function renderWordPreview(report, selected) {
   const file = originalFiles.get(report);
   if (!file || !/\.docx$/i.test(report.name)) return;
   const token = previewToken;
-  wordReader = { token };
+  wordReader = { token, report, selected };
   readerNotice('Подготавливаем предпросмотр Word…');
-  previewTimeout = setTimeout(() => { if (token === previewToken) readerFailed(); }, 30000);
+  previewTimeout = setTimeout(() => { if (token === previewToken) readerFailed(); }, 12000);
   try {
     const { patchWord } = await import('./word.mjs');
     const suggested = await patchWord(file, report, selected, true);
@@ -221,7 +243,7 @@ async function renderWordPreview(report, selected) {
     if (token !== previewToken) return;
     wordReader.bytes = bytes;
     wordReader.bookmarks = suggested.bookmarks;
-    freshFrame().src = `./preview.html#${token}`;
+    freshFrame().src = `./preview.html?v=word-compat-1#${token}`;
   } catch {
     if (token === previewToken) readerFailed();
   }
@@ -266,6 +288,16 @@ function jumpToFinding(error) {
   if (!wordReader) { showPlainFinding(error); return; }
   if (!wordReader.rendered) { wordReader.pending = error; return; }
   wordReader.pending = null;
+  if (wordReader.marks) {
+    const mark = wordReader.marks.get(error);
+    if (mark) {
+      mark.focus({ preventScroll: true });
+      mark.scrollIntoView({ block: 'center', inline: 'nearest' });
+    } else {
+      get('jump-message').textContent = 'Этот фрагмент указан в карточке замечания.';
+    }
+    return;
+  }
   const name = wordReader.bookmarks.get(error);
   if (!name) {
     get('jump-message').textContent = 'У замечания нет видимой привязки в Word. Фрагмент указан в карточке.';

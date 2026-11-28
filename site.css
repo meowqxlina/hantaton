@@ -141,6 +141,13 @@ tr:hover td { background: #f7fbff; }
 .corrected-context mark, .suggestion mark { background: #e0f3e6; text-decoration-color: #438454; }
 .reader-notice { margin: .35rem 0 .7rem; padding: .65rem; background: #f0f6fd; border-radius: .55rem; font-size: .9rem; }
 .reader-notice button { margin-top: .4rem; padding: .28rem .52rem; }
+.compatible-preview { max-height: min(76vh, 760px); overflow: auto; background: #eaf0f7; padding: .65rem; border: 1px solid var(--border); border-radius: .55rem; }
+.compatible-sheet { background: white; padding: clamp(.8rem, 3vw, 1.8rem); box-shadow: 0 2px 10px #102c4b22; font: 1rem/1.55 'Times New Roman', serif; color: #202124; }
+.compatible-sheet p { margin: 0 0 .65em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.compatible-sheet table { min-width: 0; table-layout: fixed; font: inherit; margin: .6rem 0; }
+.compatible-sheet td { border: 1px solid #98a1ae; padding: .3em; }
+.compatible-sheet mark { background: var(--tint); color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); }
+.compatible-sheet mark:focus { background: #ffbf54; outline: 2px solid #945300; }
 .table-wrap table { table-layout: fixed; min-width: 650px; }
 .table-wrap th:nth-child(1) { width: 15%; }
 .table-wrap th:nth-child(2), .table-wrap th:nth-child(3) { width: 17%; }
