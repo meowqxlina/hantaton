@@ -1,0 +1,43 @@
+.stApp{background:#f4f7fb;color:#17324e} [data-testid="stHeader"]{background:#f4f7fbcc} [data-testid="stSidebar"]{background:#eaf0f7;border-right:1px solid #d9e3ef} .block-container{max-width:1180px;padding-top:2rem;padding-bottom:3rem} .dt-hero{background:linear-gradient(115deg,#102d4d,#22548a);color:white;padding:28px 32px;border-radius:20px;margin-bottom:18px;box-shadow:0 10px 28px #17324e20;animation:dt-in .35s ease-out}.dt-hero h1{color:white;font-size:2rem;margin:0;padding:0}.dt-hero p{color:#dce9fa;margin:8px 0 0}.dt-brand{display:flex;align-items:center;gap:14px}.dt-logo{width:48px;height:48px;background:#ffffff20;border-radius:13px;display:grid;place-items:center}.dt-logo svg{width:29px;height:29px}.dt-paper{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2.05;padding:42px 32px;background:white;border:1px solid #dce5ef;border-radius:16px;color:#172b43;box-shadow:0 6px 22px #17324e0a;animation:dt-in .3s ease-out}.dt-mark{position:relative;color:#172b43;border-radius:4px;padding:1px 0;cursor:help;transition:box-shadow .15s}.dt-mark:hover,.dt-mark:focus{box-shadow:0 0 0 2px #245bc5;outline:none;z-index:5}.dt-mark:hover:after,.dt-mark:focus:after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:0;width:max-content;max-width:min(290px,65vw);white-space:normal;background:#102d4d;color:white;padding:10px 12px;border-radius:9px;font:500 13px/1.5 sans-serif;box-shadow:0 5px 18px #0003;z-index:10;pointer-events:none}.dt-legend{display:flex;flex-wrap:wrap;gap:8px 15px;margin:10px 0 18px;font-size:13px}.dt-legend span{display:flex;align-items:center;gap:6px}.dt-legend i{width:12px;height:12px;border-radius:4px;display:inline-block}div[data-testid="stMetric"]{background:white;border:1px solid #dce5ef;border-radius:14px;padding:14px;animation:dt-in .3s ease-out}div.stButton button,div.stDownloadButton button{border-radius:10px;transition:transform .15s,box-shadow .15s}div.stButton button:hover,div.stDownloadButton button:hover{transform:translateY(-1px);box-shadow:0 5px 12px #17324e18} [data-testid="stFileUploaderDropzone"]{border:1px dashed #a8bed8;border-radius:12px;background:#f8fafd} @keyframes dt-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Явная светлая палитра: не зависит от сохранённой темы посетителя. */
+.stApp {color-scheme:light; --text-color:#17324e; --background-color:#f4f7fb; --secondary-background-color:#eaf0f7; --primary-color:#245bc5;}
+.stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stMarkdownContainer"] :is(p,li,h1,h2,h3,h4,h5,h6), .stApp [data-testid="stWidgetLabel"], .stApp [data-testid="stWidgetLabel"] p, .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p, .stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricLabel"] p {color:#17324e!important;}
+.stApp [data-testid="stCaptionContainer"] p {color:#435b72!important;}
+.stApp .dt-hero h1,.stApp .dt-hero p {color:#fff!important;}
+.stApp [data-testid="stHeader"] {background:#f4f7fb!important;color:#17324e;}
+.stApp [data-testid="stSidebar"] {color:#17324e!important;}
+.stApp [data-testid="stVerticalBlockBorderWrapper"] {border-color:#d4dfeb;}
+.stApp :is([data-testid="stRadio"],[data-testid="stCheckbox"]) label, .stApp :is([data-testid="stRadio"],[data-testid="stCheckbox"]) label p {color:#17324e!important;}
+.stApp [data-testid="stCheckbox"] label span, .stApp [data-testid="stRadio"] label span {color:#17324e;}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton) button, .stApp [data-testid="stFileUploaderDropzone"] button {background:#fff!important;color:#17324e!important;border:1px solid #aabed5!important;min-height:42px;}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton) button p, .stApp [data-testid="stFileUploaderDropzone"] button p {color:inherit!important;}
+.stApp :is(.stButton,.stFormSubmitButton,.stDownloadButton) button[kind="primary"] {background:#245bc5!important;color:white!important;border-color:#245bc5!important;}
+.stApp :is(.stButton,.stFormSubmitButton,.stDownloadButton) button:disabled {background:#e1e8f0!important;color:#52677c!important;border-color:#ccd8e6!important;opacity:1!important;cursor:not-allowed;transform:none;box-shadow:none;}
+.stApp :is(.stButton,.stDownloadButton,.stFormSubmitButton) button:not(:disabled):hover {border-color:#245bc5!important;box-shadow:0 3px 12px #17324e22;}
+.stApp :is(button,input,[tabindex]):focus-visible {outline:2px solid #245bc5!important;outline-offset:2px;}
+.stApp [data-testid="stFileUploaderDropzone"] {color:#17324e!important;}
+.stApp [data-testid="stFileUploaderDropzoneInstructions"] :is(span,small,div) {color:#435b72!important;}
+.stApp [data-testid="stFileUploaderFile"] {color:#17324e!important;background:#eaf0f7;}
+.stApp [data-testid="stExpander"] summary {background:#fff;color:#17324e!important;border-radius:8px;}
+.stApp [data-testid="stExpander"] details {border-color:#d4dfeb!important;}
+.stApp [data-baseweb="tab-list"] {background:#f4f7fb;}
+.stApp [data-baseweb="tab"] {color:#17324e!important;}
+.stApp [data-baseweb="tab"][aria-selected="true"] {color:#164aab!important;}
+.stApp [data-baseweb="input"], .stApp [data-baseweb="select"] > div {background:#fff!important;color:#17324e!important;border-color:#aabed5!important;}
+.stApp input {color:#17324e!important;}
+.stApp [data-baseweb="popover"] [role="listbox"], [data-baseweb="popover"] [role="option"] {background:#fff!important;color:#17324e!important;}
+.stApp [data-testid="stAlert"] {color:#17324e!important;}
+.stApp [data-testid="stProgress"] p {color:#17324e!important;}
+.stApp [data-testid="stDataFrame"] {color:#17324e;}
+.dt-paper {position:relative;overflow:visible;}
+.dt-mark {box-decoration-break:clone;-webkit-box-decoration-break:clone;}
+.dt-mark:hover:after,.dt-mark:focus:after {max-width:min(240px,48vw);overflow-wrap:anywhere;}
+.dt-result {margin:16px 0 4px;color:#17324e;}
+@media(max-width:700px){.block-container{padding:3.5rem 1rem 2rem}.dt-hero{padding:20px 16px;border-radius:14px}.dt-hero h1{font-size:1.65rem}.dt-paper{padding:26px 16px;line-height:1.95}.dt-logo{flex-shrink:0}}
+.dt-table-wrap{overflow-x:auto;border:1px solid #d4dfeb;border-radius:12px;background:white;color:#17324e}.dt-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;color:#17324e;background:white}.dt-table th{background:#eaf0f7;color:#17324e;text-align:left;padding:12px;vertical-align:top}.dt-table td{border-top:1px solid #e1e8f0;padding:12px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.dt-table td strong{color:#164b37}.dt-table tr:hover td{background:#f4f7fb}.dt-category{display:inline-block;color:#17324e;border-radius:5px;padding:3px 6px}.dt-table small{color:#435b72}
+/* Синий цвет выделения только при реальном выделении текста пользователем. */
+.stApp ::selection{background:#c9dcff;color:#102d4d}
+.stApp [data-testid="stCheckbox"] [data-baseweb="checkbox"] {color:#17324e}
+.stApp [data-testid="stFileUploaderFile"] small{color:#435b72!important}
+.stApp [data-testid="stMetric"] :is(label,p,div[data-testid="stMetricValue"]){color:#17324e!important}
