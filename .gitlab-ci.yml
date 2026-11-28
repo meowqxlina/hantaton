@@ -1,0 +1,14 @@
+pages:
+  image: alpine:3.22
+  stage: deploy
+  script:
+    - test -s public/index.html
+    - test -s public/references.json
+    - test -s public/vendor/fflate.mjs
+    - test -s public/vendor/pdfjs/pdf.mjs
+    - test -s public/vendor/pdfjs/pdf.worker.mjs
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
